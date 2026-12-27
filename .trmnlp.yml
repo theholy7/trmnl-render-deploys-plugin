@@ -1,0 +1,15 @@
+# Local preview only. Never uploaded to TRMNL.
+# Secrets come from environment variables, so they never end up in this file.
+---
+watch:
+  - .trmnlp.yml
+  - src
+
+custom_fields:
+  render_api_key: "{{ env.RENDER_API_KEY }}"
+  service_id: "{{ env.RENDER_SERVICE_ID }}"
+
+variables:
+  trmnl:
+    plugin_settings:
+      instance_name: Local preview

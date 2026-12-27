@@ -1,0 +1,120 @@
+{% comment %}
+  TRMNL puts this file in front of every layout. Each "template" block is a
+  reusable piece that the layouts draw with the "render" tag. A template only
+  sees the values passed to it.
+{% endcomment %}
+
+<style>
+  /* Keep short columns on one line, so a long title gets shortened instead. */
+  .deploy-cell { white-space: nowrap; padding-left: 12px; }
+</style>
+
+{% template deploy_title %}
+{% comment %}
+  GitHub merge commits look like "Merge pull request #399 from org/branch",
+  a blank line, then the PR title.
+    1. merge commit with a title    -> the PR title
+    2. merge commit without a title -> "PR #347"
+    3. any other commit             -> its first line
+{% endcomment %}
+{% liquid
+  assign message = deploy.commit.message | default: "" | strip
+  assign subject = message | newline_to_br | split: "<br />" | first | strip
+  assign title = subject
+  assign merge_prefix = subject | slice: 0, 20
+  if merge_prefix == "Merge pull request #"
+    assign title = message | remove_first: subject | strip | newline_to_br | split: "<br />" | first | strip
+    if title == blank
+      assign number = subject | remove_first: "Merge pull request #" | split: " " | first
+      assign title = "PR #" | append: number
+    endif
+  endif
+  if title == blank
+    assign title = deploy.image.ref | default: deploy.id
+  endif
+  echo title | escape
+%}
+{% endtemplate %}
+
+{% template deploy_status %}
+{% case deploy.status %}
+{% when "live" %}<span class="label label--inverted">Live</span>
+{% when "deactivated" %}<span class="label">Shipped</span>
+{% when "build_failed", "update_failed", "pre_deploy_failed" %}<span class="label label--outline">Failed</span>
+{% when "canceled" %}<span class="label">Canceled</span>
+{% when "created", "queued" %}<span class="label">Queued</span>
+{% else %}<span class="label">Deploying</span>
+{% endcase %}
+{% endtemplate %}
+
+{% template deploy_duration %}
+{% if deploy.startedAt and deploy.finishedAt %}
+  {% assign start = deploy.startedAt | date: "%s" %}
+  {% assign total = deploy.finishedAt | date: "%s" | minus: start %}
+  {% assign minutes = total | divided_by: 60 %}
+  {% assign seconds = total | modulo: 60 %}
+  {% if minutes > 0 %}{{ minutes }}m {% endif %}{{ seconds }}s
+{% else %}
+  -
+{% endif %}
+{% endtemplate %}
+
+{% template shipped_count %}
+{% comment %}
+  Counts deploys that went live in the last 7 days. Skips failed and unfinished
+  deploys, and Render's own maintenance deploys.
+{% endcomment %}
+{% liquid
+  assign week_in_seconds = 7 | times: 24 | times: 60 | times: 60
+  assign cutoff = trmnl.system.timestamp_utc | minus: week_in_seconds
+  assign count = 0
+  for item in deploys
+    assign deploy = item.deploy
+    assign finished = deploy.finishedAt | date: "%s" | plus: 0
+    if deploy.status == "live" or deploy.status == "deactivated"
+      if deploy.trigger != "deployed_by_render" and finished >= cutoff
+        assign count = count | plus: 1
+      endif
+    endif
+  endfor
+  echo count
+%}
+{% endtemplate %}
+
+{% template deploy_table %}
+{% comment %} columns: "all" (full), "some" (half horizontal) or "few" (narrow) {% endcomment %}
+<div class="layout layout--col layout--top">
+  {% if deploys.size > 0 %}
+  <table class="table{% if columns != 'all' %} table--small{% endif %}" data-table-limit="true" data-table-max-height="auto">
+    <thead>
+      <tr>
+        <th><span class="title title--small">Deploy</span></th>
+        <th class="deploy-cell"><span class="title title--small">Status</span></th>
+        {% if columns != "few" %}<th class="deploy-cell"><span class="title title--small">Date</span></th>{% endif %}
+        {% if columns == "all" %}<th class="deploy-cell"><span class="title title--small">Duration</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in deploys limit: 20 %}
+      {% assign deploy = item.deploy %}
+      <tr>
+        <td><span class="label" data-clamp="2">{% render "deploy_title", deploy: deploy %}</span></td>
+        <td class="deploy-cell">{% render "deploy_status", deploy: deploy %}</td>
+        {% if columns != "few" %}<td class="deploy-cell"><span class="label">{{ deploy.createdAt | date: "%s" | plus: trmnl.user.utc_offset | date: "%b %-d, %H:%M" }}</span></td>{% endif %}
+        {% if columns == "all" %}<td class="deploy-cell"><span class="label">{% render "deploy_duration", deploy: deploy %}</span></td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% elsif deploys %}
+  <span class="title">No deploys yet</span>
+  {% else %}
+  <span class="title">Couldn't load deploys</span>
+  <span class="description">{{ error | default: "Check your API key and service ID." | escape }}</span>
+  {% endif %}
+</div>
+<div class="title_bar">
+  <span class="title">Render Deploys</span>
+  <span class="instance">{% if deploys %}{% render "shipped_count", deploys: deploys, trmnl: trmnl %} shipped in 7 days{% else %}{{ trmnl.plugin_settings.instance_name | escape }}{% endif %}</span>
+</div>
+{% endtemplate %}

@@ -1,0 +1,49 @@
+---
+strategy: polling
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+framework_version: latest
+serverless_language:
+refresh_interval_floor:
+polling_url: https://api.render.com/v1/services/{{ service_id | strip }}/deploys?limit=100
+polling_headers: authorization=Bearer {{ render_api_key | strip }}
+polling_body:
+id: 590390
+oauth_enabled: 'false'
+oauth_pkce_enabled: 'no'
+custom_fields:
+- keyname: about
+  field_type: author_bio
+  name: About This Plugin
+  category: programming,productivity
+  github_url: https://github.com/theholy7
+  learn_more_url: https://joseantunes.tech
+  email_address: me@joseantunes.tech
+  description: >
+    See what you have shipped lately. Render Deploys shows the most recent deploys
+    of one of your Render services, so you can tell at a glance what is live, what
+    failed and what is still on its way out.
+    <br/><br/>
+    <strong>A nudge to keep going.</strong> The title bar counts the deploys you shipped
+    in the last 7 days, without failed and Render's maintenance deploys.
+    <br/><br/>
+    <strong>Setup.</strong> Create an API key in your Render account settings, then copy
+    the service ID (it starts with srv-) from your service's dashboard address. To follow
+    several services, add the plugin once for each.
+    <br/><br/>
+    TRMNL contacts Render directly, so your API key never passes through a server run by
+    the author. This is a community plugin and is not affiliated with Render.
+- keyname: render_api_key
+  field_type: password
+  name: Render API Key
+  description: Create one in Render under Account Settings.
+- keyname: service_id
+  field_type: string
+  name: Service ID
+  description: Find it in the address bar on your service's Render dashboard page.
+  placeholder: srv-xxxxxxxxxxxxxxxxxxxx
+name: Render Deploys
+description: Recent deploys for a Render service
+refresh_interval: 30
